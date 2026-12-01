@@ -86,7 +86,47 @@ public class App {
 
 		String nome = lerTexto("Nome do produto: ");
 		Produto produto = pesquisar("Árvore AVL", produtosPorNome, nome);
-		System.out.println((produto != null) ? produto : "Produto não encontrado.");
+		if (produto != null) {
+			System.out.println(produto);
+			return;
+		}
+		System.out.println("Produto não encontrado.");
+		try {
+			Produto seguinte = produtosPorNome.teto(nome);
+			System.out.printf("%-30s teto     - comparações: %4d | tempo: %.4f ms%n", "Árvore AVL", produtosPorNome.getComparacoes(), produtosPorNome.getTempo());
+			System.out.println("Primeiro produto seguinte, em ordem alfabética: " + seguinte);
+		} catch (NoSuchElementException excecao) {
+			System.out.println("Não há produto seguinte em ordem alfabética.");
+		}
+	}
+
+	/** Lista os itens retornados por um recorte da árvore, a quantidade encontrada e as comparações feitas. */
+	static <K> void exibirRecorte(AVL<K, Produto> arvore, K inicio, K fim) {
+
+		try {
+			Lista<Produto> recorte = arvore.recortar(inicio, fim);
+			if (!recorte.vazia()) {
+				System.out.print(recorte);
+			}
+			System.out.println(recorte.tamanho() + " produto(s) encontrado(s) no intervalo [" + inicio + ", " + fim + "].");
+		} catch (IllegalArgumentException excecao) {
+			System.out.println(excecao.getMessage());
+		}
+		System.out.printf("%-30s recorte  - comparações: %4d | tempo: %.4f ms%n", "Árvore AVL", arvore.getComparacoes(), arvore.getTempo());
+	}
+
+	static void recortarPorNome() {
+
+		String inicio = lerTexto("Início do intervalo (nome): ");
+		String fim = lerTexto("Fim do intervalo (nome): ");
+		exibirRecorte(produtosPorNome, inicio, fim);
+	}
+
+	static void recortarPorId() {
+
+		int inicio = lerInteiro("Início do intervalo (id): ");
+		int fim = lerInteiro("Fim do intervalo (id): ");
+		exibirRecorte(produtosPorId, inicio, fim);
 	}
 
 	/** Procura o id nas três estruturas organizadas por id, para comparar seu desempenho. */
@@ -121,6 +161,8 @@ public class App {
 		System.out.println("3 - Procurar produto, por id");
 		System.out.println("4 - Remover produto, por nome");
 		System.out.println("5 - Remover produto, por id");
+		System.out.println("6 - Recortar a lista de produtos, por nome");
+		System.out.println("7 - Recortar a lista de produtos, por id");
 		System.out.println("0 - Finalizar");
 		return lerInteiro("Digite sua opção: ");
 	}
@@ -149,6 +191,8 @@ public class App {
 				case 3 -> procurarPorId();
 				case 4 -> removerDeTodas(pesquisar("Árvore AVL por nome", produtosPorNome, lerTexto("Nome do produto: ")));
 				case 5 -> removerDeTodas(pesquisar("Árvore AVL por id", produtosPorId, lerInteiro("Id do produto: ")));
+				case 6 -> recortarPorNome();
+				case 7 -> recortarPorId();
 				case 0 -> System.out.println("FLW VLW OBG VLT SMP.");
 				default -> System.out.println("Opção inválida.");
 			}

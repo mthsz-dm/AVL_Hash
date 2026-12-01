@@ -28,7 +28,15 @@ public class TabelaHashAberto<K, V> implements IMapeamento<K, V> {
 	 */
 	@SuppressWarnings("unchecked")
 	public TabelaHashAberto(int capacidade) {
-		// TODO: Tarefa 2
+
+		if (capacidade < 1) {
+			throw new IllegalArgumentException("A capacidade da tabela hash não pode ser menor do que 1.");
+		}
+		this.capacidade = capacidade;
+		this.tabelaHash = (Entrada<K, V>[]) new Entrada[capacidade];
+		for (int i = 0; i < capacidade; i++) {
+			tabelaHash[i] = null;
+		}
 	}
 
 	/**
@@ -79,8 +87,63 @@ public class TabelaHashAberto<K, V> implements IMapeamento<K, V> {
 	 */
 	@Override
 	public int inserir(K chave, V item) {
-		// TODO: Tarefa 2
-		return -1;
+
+		iniciarMedicao();
+		try {
+			int posicaoLivre = -1;
+			for (int tentativa = 0; tentativa < capacidade; tentativa++) {
+				int posicao = funcaoHash(chave, tentativa);
+				Entrada<K, V> entrada = tabelaHash[posicao];
+				if (entrada == null) {
+					// posição vazia: a chave não pode estar mais adiante na sequência
+					if (posicaoLivre == -1) {
+						posicaoLivre = posicao;
+					}
+					break;
+				}
+				if (entrada.isRemovida()) {
+					// guarda a primeira posição livre, mas continua a sondagem
+					if (posicaoLivre == -1) {
+						posicaoLivre = posicao;
+					}
+				} else if (chavesIguais(chave, entrada)) {
+					throw new IllegalArgumentException("Já existe um item com essa chave na tabela.");
+				}
+			}
+			if (posicaoLivre == -1) {
+				throw new IllegalStateException("A tabela hash está cheia.");
+			}
+			tabelaHash[posicaoLivre] = new Entrada<>(chave, item);
+			return posicaoLivre;
+		} finally {
+			finalizarMedicao();
+		}
+	}
+
+	/** Compara a chave procurada com a chave de uma entrada armazenada, contabilizando uma comparação. */
+	private boolean chavesIguais(K chave, Entrada<K, V> entrada) {
+		comparacoes++;
+		return chave.equals(entrada.getChave());
+	}
+
+	/**
+	 * Localiza a posição da entrada não removida que contém a chave.
+	 * @return a posição da entrada na tabela.
+	 * @throws NoSuchElementException caso a chave não seja encontrada.
+	 */
+	private int localizar(K chave) {
+
+		for (int tentativa = 0; tentativa < capacidade; tentativa++) {
+			int posicao = funcaoHash(chave, tentativa);
+			Entrada<K, V> entrada = tabelaHash[posicao];
+			if (entrada == null) {
+				break; // posição vazia: a chave não está na tabela
+			}
+			if (!entrada.isRemovida() && chavesIguais(chave, entrada)) {
+				return posicao;
+			}
+		}
+		throw new NoSuchElementException("O item não foi localizado na tabela hash.");
 	}
 
 	/**
@@ -92,8 +155,13 @@ public class TabelaHashAberto<K, V> implements IMapeamento<K, V> {
 	 */
 	@Override
 	public V pesquisar(K chave) {
-		// TODO: Tarefa 2
-		return null;
+
+		iniciarMedicao();
+		try {
+			return tabelaHash[localizar(chave)].getValor();
+		} finally {
+			finalizarMedicao();
+		}
 	}
 
 	/**
@@ -106,8 +174,15 @@ public class TabelaHashAberto<K, V> implements IMapeamento<K, V> {
 	 */
 	@Override
 	public V remover(K chave) {
-		// TODO: Tarefa 2
-		return null;
+
+		iniciarMedicao();
+		try {
+			Entrada<K, V> entrada = tabelaHash[localizar(chave)];
+			entrada.setRemovida(true);
+			return entrada.getValor();
+		} finally {
+			finalizarMedicao();
+		}
 	}
 
 	//#region Herança Object

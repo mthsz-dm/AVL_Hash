@@ -18,7 +18,7 @@ public class TabelaHash<K, V> implements IMapeamento<K, V> {
 	private long inicio;
 	private long termino;
 
-	/** TODO
+	/**
 	 * Construtor da classe.
 	 * Esse método é responsável por inicializar a tabela hash que trabalha com endereçamento em separado.
 	 * Assim, esse método atribui, ao atributo "capacidade", dessa classe, o valor passado por meio do parâmetro "capacidade".
@@ -33,8 +33,11 @@ public class TabelaHash<K, V> implements IMapeamento<K, V> {
 		if (capacidade < 1) {
 			throw new IllegalArgumentException("A capacidade da tabela hash não pode ser menor do que 1.");
 		}
-		// inicia os atributos capacidade e tabelaHash
-		// inicia uma lista vazia em cada posição da tabelaHash
+		this.capacidade = capacidade;
+		this.tabelaHash = (Lista<Entrada<K, V>>[]) new Lista[capacidade];
+		for (int i = 0; i < capacidade; i++) {
+			tabelaHash[i] = new Lista<>();
+		}
 	}
 
 	/**
@@ -72,7 +75,7 @@ public class TabelaHash<K, V> implements IMapeamento<K, V> {
 	}
 	//#endregion
 
-	/** TODO
+	/**
 	 * Método responsável por inserir um novo item na tabela hash.
 	 * Não é permitido inserir, nessa tabela hash, mais de um item com uma mesma chave.
 	 * O item é inserido no final da lista encadeada associada à posição calculada pela função hash.
@@ -83,10 +86,33 @@ public class TabelaHash<K, V> implements IMapeamento<K, V> {
 	 */
 	@Override
 	public int inserir(K chave, V item) {
-		return -1;
+
+		iniciarMedicao();
+		int posicao = funcaoHash(chave);
+		Lista<Entrada<K, V>> lista = tabelaHash[posicao];
+		try {
+			if (contemChave(lista, chave)) {
+				throw new IllegalArgumentException("Já existe um item com essa chave na tabela.");
+			}
+			lista.inserirFinal(new Entrada<>(chave, item));
+			return posicao;
+		} finally {
+			comparacoes = lista.getComparacoes();
+			finalizarMedicao();
+		}
 	}
 
-	/** TODO
+	/** Retorna true se a lista já tiver uma entrada com a chave informada. */
+	private boolean contemChave(Lista<Entrada<K, V>> lista, K chave) {
+		try {
+			lista.pesquisar(new Entrada<>(chave, null));
+			return true;
+		} catch (NoSuchElementException excecao) {
+			return false;
+		}
+	}
+
+	/**
 	 * Método responsável por localizar, na tabela hash, o item
 	 * cuja chave corresponde à que foi passada como parâmetro para esse método.
 	 * @param chave chave do item que deve ser localizado na tabela hash.
@@ -95,10 +121,18 @@ public class TabelaHash<K, V> implements IMapeamento<K, V> {
 	 */
 	@Override
 	public V pesquisar(K chave) {
-		return null;
+
+		iniciarMedicao();
+		Lista<Entrada<K, V>> lista = tabelaHash[funcaoHash(chave)];
+		try {
+			return lista.pesquisar(new Entrada<>(chave, null)).getValor();
+		} finally {
+			comparacoes = lista.getComparacoes();
+			finalizarMedicao();
+		}
 	}
 
-	/** TODO
+	/**
 	 * Método responsável por remover, da tabela hash, o item
 	 * cuja chave corresponde à que foi passada como parâmetro para esse método.
 	 * @param chave chave do item que deve ser removido da tabela hash.
@@ -107,7 +141,15 @@ public class TabelaHash<K, V> implements IMapeamento<K, V> {
 	 */
 	@Override
 	public V remover(K chave) {
-		return null;
+
+		iniciarMedicao();
+		Lista<Entrada<K, V>> lista = tabelaHash[funcaoHash(chave)];
+		try {
+			return lista.remover(new Entrada<>(chave, null)).getValor();
+		} finally {
+			comparacoes = lista.getComparacoes();
+			finalizarMedicao();
+		}
 	}
 
 	//#region Herança Object
