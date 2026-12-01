@@ -18,6 +18,23 @@ public class TabelaHash<K, V> implements IMapeamento<K, V> {
 	private long inicio;
 	private long termino;
 
+	// atributos do rehash
+	/** Quando a quantidade de itens passa de 75% da capacidade, a tabela é redimensionada. */
+	private static final double FATOR_CARGA_MAXIMO = 0.75;
+	private boolean usarRehash; /// se false, a tabela nunca muda de tamanho (comportamento pedido no enunciado).
+	private int quantidade;     /// quantidade de itens armazenados, usada para calcular o fator de carga.
+
+	/**
+	 * Construtor da classe que permite ligar o rehash: quando a tabela fica cheia demais,
+	 * ela é recriada com o dobro do tamanho (arredondado para o próximo primo).
+	 * @param capacidade quantidade inicial de posições da tabela hash.
+	 * @param usarRehash true para redimensionar a tabela automaticamente.
+	 */
+	public TabelaHash(int capacidade, boolean usarRehash) {
+		this(capacidade);
+		this.usarRehash = usarRehash;
+	}
+
 	/**
 	 * Construtor da classe.
 	 * Esse método é responsável por inicializar a tabela hash que trabalha com endereçamento em separado.
@@ -88,6 +105,9 @@ public class TabelaHash<K, V> implements IMapeamento<K, V> {
 	public int inserir(K chave, V item) {
 
 		iniciarMedicao();
+		if (usarRehash && quantidade + 1 > FATOR_CARGA_MAXIMO * capacidade) {
+			rehash();
+		}
 		int posicao = funcaoHash(chave);
 		Lista<Entrada<K, V>> lista = tabelaHash[posicao];
 		try {
@@ -95,6 +115,7 @@ public class TabelaHash<K, V> implements IMapeamento<K, V> {
 				throw new IllegalArgumentException("Já existe um item com essa chave na tabela.");
 			}
 			lista.inserirFinal(new Entrada<>(chave, item));
+			quantidade++;
 			return posicao;
 		} finally {
 			comparacoes = lista.getComparacoes();
@@ -145,12 +166,65 @@ public class TabelaHash<K, V> implements IMapeamento<K, V> {
 		iniciarMedicao();
 		Lista<Entrada<K, V>> lista = tabelaHash[funcaoHash(chave)];
 		try {
-			return lista.remover(new Entrada<>(chave, null)).getValor();
+			V item = lista.remover(new Entrada<>(chave, null)).getValor();
+			quantidade--;
+			return item;
 		} finally {
 			comparacoes = lista.getComparacoes();
 			finalizarMedicao();
 		}
 	}
+
+	//#region Rehash
+	/**
+	 * Rehash: cria uma tabela com o dobro do tamanho (próximo primo) e coloca cada entrada
+	 * da tabela antiga na sua nova posição, recalculada pela função hash com a nova capacidade.
+	 * As chaves já são todas diferentes, então não é preciso compará-las (não conta comparações).
+	 */
+	@SuppressWarnings("unchecked")
+	private void rehash() {
+
+		Lista<Entrada<K, V>>[] tabelaAntiga = tabelaHash;
+
+		capacidade = proximoPrimo(2 * capacidade);
+		tabelaHash = (Lista<Entrada<K, V>>[]) new Lista[capacidade];
+		for (int i = 0; i < capacidade; i++) {
+			tabelaHash[i] = new Lista<>();
+		}
+
+		for (Lista<Entrada<K, V>> lista : tabelaAntiga) {
+			while (!lista.vazia()) {
+				Entrada<K, V> entrada = lista.remover(0);
+				tabelaHash[funcaoHash(entrada.getChave())].inserirFinal(entrada);
+			}
+		}
+	}
+
+	/** @return o menor número primo maior ou igual a numero. Usado pelo rehash de todas as tabelas. */
+	static int proximoPrimo(int numero) {
+		while (!ehPrimo(numero)) {
+			numero++;
+		}
+		return numero;
+	}
+
+	private static boolean ehPrimo(int numero) {
+		if (numero < 2) {
+			return false;
+		}
+		for (int divisor = 2; divisor * divisor <= numero; divisor++) {
+			if (numero % divisor == 0) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** @return a quantidade atual de posições da tabela (muda quando há rehash). */
+	public int getCapacidade() {
+		return capacidade;
+	}
+	//#endregion
 
 	//#region Herança Object
 	@Override

@@ -17,6 +17,23 @@ public class TabelaHashAberto<K, V> implements IMapeamento<K, V> {
 	private long inicio;
 	private long termino;
 
+	// atributos do rehash
+	/** Quando as posições ocupadas passam de 75% da capacidade, a tabela é redimensionada. */
+	private static final double FATOR_CARGA_MAXIMO = 0.75;
+	private boolean usarRehash; /// se false, a tabela nunca muda de tamanho (comportamento pedido no enunciado).
+	private int ocupadas;       /// posições diferentes de null (itens + entradas removidas).
+
+	/**
+	 * Construtor da classe que permite ligar o rehash: quando a tabela fica cheia demais,
+	 * ela é recriada com o dobro do tamanho (arredondado para o próximo primo).
+	 * @param capacidade quantidade inicial de posições da tabela hash.
+	 * @param usarRehash true para redimensionar a tabela automaticamente.
+	 */
+	public TabelaHashAberto(int capacidade, boolean usarRehash) {
+		this(capacidade);
+		this.usarRehash = usarRehash;
+	}
+
 	/**
 	 * Construtor da classe.
 	 * Esse método é responsável por inicializar a tabela hash que trabalha com endereçamento em aberto e rehashing.
@@ -90,6 +107,9 @@ public class TabelaHashAberto<K, V> implements IMapeamento<K, V> {
 
 		iniciarMedicao();
 		try {
+			if (usarRehash && ocupadas + 1 > FATOR_CARGA_MAXIMO * capacidade) {
+				rehash();
+			}
 			int posicaoLivre = -1;
 			for (int tentativa = 0; tentativa < capacidade; tentativa++) {
 				int posicao = funcaoHash(chave, tentativa);
@@ -113,11 +133,46 @@ public class TabelaHashAberto<K, V> implements IMapeamento<K, V> {
 			if (posicaoLivre == -1) {
 				throw new IllegalStateException("A tabela hash está cheia.");
 			}
+			if (tabelaHash[posicaoLivre] == null) {
+				ocupadas++; // reaproveitar uma entrada removida não ocupa uma posição nova
+			}
 			tabelaHash[posicaoLivre] = new Entrada<>(chave, item);
 			return posicaoLivre;
 		} finally {
 			finalizarMedicao();
 		}
+	}
+
+	/**
+	 * Rehash: cria uma tabela com o dobro do tamanho (próximo primo) e coloca cada item
+	 * na primeira posição vazia da sua nova sequência de sondagem. As entradas removidas
+	 * são descartadas, o que também deixa as pesquisas mais curtas.
+	 * As chaves já são todas diferentes, então não é preciso compará-las (não conta comparações).
+	 */
+	@SuppressWarnings("unchecked")
+	private void rehash() {
+
+		Entrada<K, V>[] tabelaAntiga = tabelaHash;
+
+		capacidade = TabelaHash.proximoPrimo(2 * capacidade);
+		tabelaHash = (Entrada<K, V>[]) new Entrada[capacidade];
+		ocupadas = 0;
+
+		for (Entrada<K, V> entrada : tabelaAntiga) {
+			if (entrada != null && !entrada.isRemovida()) {
+				int tentativa = 0;
+				while (tabelaHash[funcaoHash(entrada.getChave(), tentativa)] != null) {
+					tentativa++;
+				}
+				tabelaHash[funcaoHash(entrada.getChave(), tentativa)] = entrada;
+				ocupadas++;
+			}
+		}
+	}
+
+	/** @return a quantidade atual de posições da tabela (muda quando há rehash). */
+	public int getCapacidade() {
+		return capacidade;
 	}
 
 	/** Compara a chave procurada com a chave de uma entrada armazenada, contabilizando uma comparação. */

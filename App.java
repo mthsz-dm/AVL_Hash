@@ -10,6 +10,8 @@ public class App {
 	/** Capacidades das tabelas hash: números primos próximos de 1 e de 2 vezes a quantidade de produtos (7.750). */
 	static final int CAPACIDADE_HASH = 7753;
 	static final int CAPACIDADE_HASH_ABERTO = 15511;
+	/** A tabela com buckets começa pequena e cresce sozinha com o rehash. */
+	static final int CAPACIDADE_HASH_BUCKET_INICIAL = 11;
 
 	static Scanner teclado;
 
@@ -17,6 +19,7 @@ public class App {
 	static AVL<Integer, Produto> produtosPorId;                    // chave: id
 	static TabelaHash<Integer, Produto> produtosPorIdHash;         // chave: id (endereçamento em separado)
 	static TabelaHashAberto<Integer, Produto> produtosPorIdHashAberto; // chave: id (endereçamento aberto)
+	static TabelaHashBucket<Integer, Produto> produtosPorIdHashBucket;   // chave: id (buckets, com rehash)
 
 	static String lerTexto(String mensagem) {
 		System.out.print(mensagem);
@@ -136,6 +139,7 @@ public class App {
 		Produto produto = pesquisar("Árvore AVL", produtosPorId, id);
 		pesquisar("Hash (endereçamento separado)", produtosPorIdHash, id);
 		pesquisar("Hash (endereçamento aberto)", produtosPorIdHashAberto, id);
+		pesquisar("Hash (buckets)", produtosPorIdHashBucket, id);
 		System.out.println((produto != null) ? produto : "Produto não encontrado.");
 	}
 
@@ -150,6 +154,7 @@ public class App {
 		remover("Árvore AVL por id", produtosPorId, produto.idProduto);
 		remover("Hash (endereçamento separado)", produtosPorIdHash, produto.idProduto);
 		remover("Hash (endereçamento aberto)", produtosPorIdHashAberto, produto.idProduto);
+		remover("Hash (buckets)", produtosPorIdHashBucket, produto.idProduto);
 		System.out.println("Produto removido: " + produto);
 	}
 
@@ -176,11 +181,15 @@ public class App {
 		produtosPorId = new AVL<>();
 		produtosPorIdHash = new TabelaHash<>(CAPACIDADE_HASH);
 		produtosPorIdHashAberto = new TabelaHashAberto<>(CAPACIDADE_HASH_ABERTO);
+		produtosPorIdHashBucket = new TabelaHashBucket<>(CAPACIDADE_HASH_BUCKET_INICIAL, true);
 
 		inserirProdutos(produtosPorNome, produtos, p -> p.descricao);
 		inserirProdutos(produtosPorId, produtos, p -> p.idProduto);
 		inserirProdutos(produtosPorIdHash, produtos, p -> p.idProduto);
 		inserirProdutos(produtosPorIdHashAberto, produtos, p -> p.idProduto);
+		inserirProdutos(produtosPorIdHashBucket, produtos, p -> p.idProduto);
+		System.out.println("Tabela com buckets: " + CAPACIDADE_HASH_BUCKET_INICIAL + " buckets no início, "
+				+ produtosPorIdHashBucket.getCapacidade() + " depois do rehash.");
 
 		int opcao;
 		do {
